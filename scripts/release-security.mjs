@@ -1,6 +1,6 @@
 // No external requests or secret values in output. The history mode requires
 // a full, trusted git checkout. It never evaluates files from older commits.
-import { readFileSync, readdirSync, existsSync } from 'node:fs';
+import { mkdirSync, copyFileSync, readFileSync, readdirSync, existsSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
@@ -78,3 +78,12 @@ const page=text('index.html');
 assert.ok(/SUPABASE_PUBLISHABLE_KEY\s*=\s*["']sb_publishable_/.test(page));
 assert.ok(!/SUPABASE_SERVICE_ROLE_KEY|sb_secret_/.test(page));
 assert.match(text('gellamille_lot_v5_migration.sql'),/alter table public\.partners enable row level security/i);
+
+// Only the five files referenced by the installed web app are public.
+if (process.argv.includes('--build')) {
+  const assets=['index.html','manifest.json','sw.js','icon-192.png','icon-512.png'];
+  mkdirSync('dist',{recursive:true});
+  for (const asset of assets) copyFileSync(asset,join('dist',asset));
+  assert.deepEqual(readdirSync('dist').sort(),[...assets].sort());
+  for (const asset of assets) assert.ok(readFileSync(asset).equals(readFileSync(join('dist',asset))));
+}
